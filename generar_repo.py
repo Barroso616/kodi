@@ -11,6 +11,7 @@ import xml.etree.ElementTree as ET
 from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile
 
 REPOSITORY_ID = "repository.kodi.cristian"
+REPOSITORY_NAME = "Barroso616 Repository"
 VERSION_PATTERN = r"[0-9][A-Za-z0-9.+~_-]*"
 
 
@@ -93,7 +94,7 @@ def publish_package(archive, catalog, package_dir, included):
 def write_installer(site, base_url, version, external_directories, has_local_packages):
     addon = ET.Element("addon", {
         "id": REPOSITORY_ID,
-        "name": "Kodi de Cristian",
+        "name": REPOSITORY_NAME,
         "version": version,
         "provider-name": "Cristian",
     })
@@ -113,15 +114,19 @@ def write_installer(site, base_url, version, external_directories, has_local_pac
     ET.SubElement(metadata, "summary", {"lang": "es_ES"}).text = "Repositorio personal de Kodi"
     ET.SubElement(metadata, "platform").text = "all"
 
+    assets = ET.SubElement(metadata, "assets")
+    ET.SubElement(assets, "icon").text = "icon.png"
+
     filename = f"{REPOSITORY_ID}-{version}.zip"
     with ZipFile(site / filename, "w", ZIP_DEFLATED) as installer:
         installer.writestr(
             f"{REPOSITORY_ID}/addon.xml",
             ET.tostring(addon, encoding="utf-8", xml_declaration=True),
         )
+        installer.write("icon.png", f"{REPOSITORY_ID}/icon.png")
     (site / "index.html").write_text(
         '<!doctype html>\n<html lang="es"><meta charset="utf-8">\n'
-        "<title>Repositorio Kodi</title><h1>Repositorio Kodi</h1>\n"
+        f"<title>{escape(REPOSITORY_NAME)}</title><h1>{escape(REPOSITORY_NAME)}</h1>\n"
         f'<a href="{escape(filename)}">{escape(filename)}</a>\n</html>\n',
         encoding="utf-8",
     )
