@@ -90,7 +90,7 @@ def publish_package(archive, catalog, package_dir, included):
         print(f"Incluido: {addon_id} {version}")
 
 
-def write_installer(site, base_url, version, external_directories):
+def write_installer(site, base_url, version, external_directories, has_local_packages):
     addon = ET.Element("addon", {
         "id": REPOSITORY_ID,
         "name": "Kodi de Cristian",
@@ -98,14 +98,15 @@ def write_installer(site, base_url, version, external_directories):
         "provider-name": "Cristian",
     })
     repository = ET.SubElement(addon, "extension", {"point": "xbmc.addon.repository"})
-    directory = ET.SubElement(repository, "dir")
-    for tag, value in {
-        "info": f"{base_url}/addons.xml",
-        "checksum": f"{base_url}/addons.xml.sha256",
-        "datadir": f"{base_url}/repo/",
-        "hashes": "false",
-    }.items():
-        ET.SubElement(directory, tag).text = value
+    if has_local_packages:
+        directory = ET.SubElement(repository, "dir")
+        for tag, value in {
+            "info": f"{base_url}/addons.xml",
+            "checksum": f"{base_url}/addons.xml.sha256",
+            "datadir": f"{base_url}/repo/",
+            "hashes": "false",
+        }.items():
+            ET.SubElement(directory, tag).text = value
     repository.extend(external_directories)
 
     metadata = ET.SubElement(addon, "extension", {"point": "xbmc.addon.metadata"})
@@ -156,7 +157,9 @@ def main():
     manifest = ET.tostring(catalog, encoding="utf-8", xml_declaration=True)
     (site / "addons.xml").write_bytes(manifest)
     (site / "addons.xml.sha256").write_text(sha256(manifest).hexdigest(), encoding="ascii")
-    write_installer(site, base_url, version, external_directories)
+    if not included and not external_directories:
+        raise SystemExit("Añade al menos una fuente o un paquete antes de publicar.")
+    write_installer(site, base_url, version, external_directories, bool(included))
 
 
 if __name__ == "__main__":
