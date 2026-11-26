@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<fuentes version="1.2.1">
+<fuentes version="1.2.2">
   <!-- Jacktook -->
   <dir>
     <info compressed="false">https://raw.githubusercontent.com/Sam-Max/repository.jacktook/master/repo/zips/addons.xml</info>
@@ -26,5 +26,11 @@
     <info compressed="false">https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/piers/zips/addons.xml</info>
     <checksum>https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/piers/zips/addons.xml.md5</checksum>
     <datadir zip="true">https://raw.githubusercontent.com/jurialmunkey/repository.jurialmunkey/master/piers/zips/</datadir>
+  </dir>
+  <!-- EspaTV -->
+  <dir>
+    <info compressed="false">https://fullstackcurso.github.io/espatv/addons.xml</info>
+    <checksum>https://fullstackcurso.github.io/espatv/addons.xml.md5</checksum>
+    <datadir zip="true">https://fullstackcurso.github.io/espatv/</datadir>
   </dir>
 </fuentes>
