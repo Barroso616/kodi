@@ -1,5 +1,6 @@
 """Construye un repositorio Kodi estático a partir de paquetes ZIP instalables."""
 
+from gzip import decompress
 from hashlib import sha256
 from html import escape
 import os
@@ -7,6 +8,7 @@ from pathlib import Path, PurePosixPath
 import re
 import shutil
 from urllib.parse import urlsplit
+from urllib.request import urlopen
 import xml.etree.ElementTree as ET
 from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile
 
@@ -31,6 +33,51 @@ def read_sources():
                 raise ValueError(f"la fuente {tag} debe usar una URL HTTPS: {value!r}")
             directory.find(tag).text = value
     return version, directories
+
+
+def publish_filtered_indexes(site, base_url, directories):
+    used_names = set()
+    for directory in directories:
+        catalog_name = directory.attrib.pop("catalogo", None)
+        if catalog_name is None:
+            continue
+        if (not re.fullmatch(r"[a-z0-9-]+", catalog_name) or catalog_name in used_names):
+            raise ValueError(f"nombre de catálogo repetido o inválido: {catalog_name!r}")
+        used_names.add(catalog_name)
+        wanted = {node.get("id", "") for node in directory.findall("incluir")}
+        if not wanted or "" in wanted:
+            raise ValueError(f"{catalog_name}: indica al menos un ID en <incluir>")
+
+        info = directory.find("info")
+        with urlopen(info.text, timeout=25) as upstream:
+            original = upstream.read()
+        if original.startswith(bytes([0x1F, 0x8B])):
+            original = decompress(original)
+        available = ET.fromstring(original)
+        if available.tag != "addons":
+            raise ValueError(f"{catalog_name}: el índice remoto no contiene <addons>")
+
+        filtered = ET.Element("addons")
+        filtered.extend(entry for entry in available.findall("addon") if entry.get("id") in wanted)
+        missing = wanted - {entry.get("id") for entry in filtered}
+        if missing:
+            raise ValueError(f"{catalog_name}: faltan complementos en origen: {', '.join(sorted(missing))}")
+
+        ET.indent(filtered)
+        manifest = ET.tostring(filtered, encoding="utf-8", xml_declaration=True)
+        relative_path = f"catalogos/{catalog_name}"
+        target = site / relative_path
+        target.mkdir(parents=True)
+        (target / "addons.xml").write_bytes(manifest)
+        (target / "checksum.txt").write_text(sha256(manifest).hexdigest() + "\n", encoding="ascii")
+        info.text = f"{base_url}/{relative_path}/addons.xml"
+        info.set("compressed", "false")
+        checksum = directory.find("checksum")
+        checksum.text = f"{base_url}/{relative_path}/checksum.txt"
+        checksum.set("verify", "sha256")
+        for item in directory.findall("incluir"):
+            directory.remove(item)
+        print(f"{catalog_name}: {', '.join(sorted(wanted))}")
 
 
 def read_addon(package):
@@ -164,6 +211,10 @@ def main():
     (site / "addons.xml.sha256").write_text(sha256(manifest).hexdigest(), encoding="ascii")
     if not included and not external_directories:
         raise SystemExit("Añade al menos una fuente o un paquete antes de publicar.")
+    try:
+        publish_filtered_indexes(site, base_url, external_directories)
+    except (OSError, ET.ParseError, ValueError) as error:
+        raise SystemExit(f"No se pudo preparar el catálogo filtrado: {error}") from error
     write_installer(site, base_url, version, external_directories, bool(included))
 
 
